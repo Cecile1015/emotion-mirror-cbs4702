@@ -19,6 +19,7 @@ models/bert/*
 !models/bert/README.md
 !models/bert/training_info.json
 models/bert_runs/
+models/dual_encoder/
 bert_results.zip
 
 # Step 8: local snapshots, test caches and service logs
