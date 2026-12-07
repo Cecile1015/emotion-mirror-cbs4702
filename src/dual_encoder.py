@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import os
-from dataclasses import dataclass
 from pathlib import Path
 
 import torch
@@ -17,13 +16,7 @@ from .config import LABELS, NUM_LABELS
 ROBERTA_MODEL = "FacebookAI/roberta-base"
 DEBERTA_MODEL = "microsoft/deberta-v3-base"
 ENCODER_NAMES = ("roberta", "deberta")
-
-
-@dataclass
-class EmotionOutput:
-    coarse_logits: Tensor
-    fine_logits: Tensor
-    intensity: Tensor
+CHECKPOINT_ARCHITECTURE = "d2fuse_single_head"
 
 
 class EmotionTokenizer:
@@ -95,18 +88,11 @@ class DualEncoderEmotion(nn.Module):
 
         self.layer_fusion = nn.ModuleDict({name: LayerFusion(width) for name in ENCODER_NAMES})
         self.gate = nn.Linear(2 * width, width)
-        self.coarse_head = self._head(width, 3)
-        self.intensity_head = self._head(width, 1)
-        self.guidance = nn.Linear(4, width)
-        self.fine_head = self._head(width, NUM_LABELS)
-
-    @staticmethod
-    def _head(width: int, outputs: int) -> nn.Sequential:
-        return nn.Sequential(
-            nn.Linear(width, width), nn.GELU(), nn.Dropout(0.1), nn.Linear(width, outputs)
+        self.classifier = nn.Sequential(
+            nn.Linear(width, width), nn.GELU(), nn.Dropout(0.1), nn.Linear(width, NUM_LABELS)
         )
 
-    def forward(self, roberta: dict, deberta: dict, alignment: Tensor) -> EmotionOutput:
+    def forward(self, roberta: dict, deberta: dict, alignment: Tensor) -> Tensor:
         roberta_states = self.encoders["roberta"](**roberta, output_hidden_states=True)
         deberta_states = self.encoders["deberta"](**deberta, output_hidden_states=True)
         a = self.layer_fusion["roberta"](roberta_states.hidden_states)
@@ -118,17 +104,15 @@ class DualEncoderEmotion(nn.Module):
 
         mask = roberta["attention_mask"].unsqueeze(-1)
         pooled = (fused * mask).sum(dim=1) / mask.sum(dim=1).clamp_min(1)
-        coarse = self.coarse_head(pooled)
-        intensity = self.intensity_head(pooled)
-        guidance = self.guidance(torch.cat((coarse, intensity), dim=-1)).sigmoid()
-        fine = self.fine_head(pooled * guidance)
-        return EmotionOutput(coarse, fine, intensity.squeeze(-1))
+        return self.classifier(pooled)
 
 
 def load_checkpoint(directory: str | Path) -> tuple[DualEncoderEmotion, EmotionTokenizer]:
     """Restore a trained local model and tokenizer pair for inference."""
     directory = Path(directory)
     config = json.loads((directory / "training_info.json").read_text(encoding="utf-8"))
+    if config.get("architecture") != CHECKPOINT_ARCHITECTURE:
+        raise ValueError("Load a checkpoint trained with the single-head D2Fuse architecture")
     if config["labels"] != LABELS:
         raise ValueError("Checkpoint label order differs from the project label order")
     roberta_dir, deberta_dir = (str(directory / name) for name in ENCODER_NAMES)

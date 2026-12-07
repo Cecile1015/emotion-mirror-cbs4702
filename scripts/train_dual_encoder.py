@@ -17,7 +17,13 @@ from transformers import DebertaV2Model, RobertaModel, get_linear_schedule_with_
 
 from src.config import LABELS, MODELS_DIR, SEED, set_seed
 from src.data import load_splits
-from src.dual_encoder import DEBERTA_MODEL, ROBERTA_MODEL, DualEncoderEmotion, EmotionTokenizer
+from src.dual_encoder import (
+    CHECKPOINT_ARCHITECTURE,
+    DEBERTA_MODEL,
+    ROBERTA_MODEL,
+    DualEncoderEmotion,
+    EmotionTokenizer,
+)
 from src.evaluate import compute_metrics, evaluate
 
 
@@ -52,8 +58,8 @@ def predict(model, loader, device, amp_dtype) -> np.ndarray:
     probabilities = []
     for inputs, _ in loader:
         with torch.autocast(device.type, dtype=amp_dtype, enabled=amp_dtype is not None):
-            output = model(**move_inputs(inputs, device))
-        probabilities.append(output.fine_logits.float().softmax(dim=-1).cpu().numpy())
+            logits = model(**move_inputs(inputs, device))
+        probabilities.append(logits.float().softmax(dim=-1).cpu().numpy())
     return np.concatenate(probabilities)
 
 
@@ -121,8 +127,8 @@ def train(args) -> None:
             group_size = args.batch_size * args.accumulation_steps
             group_examples = min(group_size, train_size - group * group_size)
             with torch.autocast(device.type, dtype=amp_dtype, enabled=amp_dtype is not None):
-                output = model(**move_inputs(inputs, device))
-                loss = F.cross_entropy(output.fine_logits.float(), labels.to(device), reduction="sum")
+                logits = model(**move_inputs(inputs, device))
+                loss = F.cross_entropy(logits.float(), labels.to(device), reduction="sum")
             scaler.scale(loss / group_examples).backward()
             loss_sum += loss.detach()
 
@@ -162,6 +168,7 @@ def train(args) -> None:
             del state
             pending_checkpoint.replace(checkpoint)
         info = {
+            "architecture": CHECKPOINT_ARCHITECTURE,
             "labels": LABELS, "max_length": args.max_length, "seed": args.seed,
             "encoders": {"roberta": args.roberta, "deberta": args.deberta},
             "batch_size": args.batch_size, "accumulation_steps": args.accumulation_steps,
@@ -177,7 +184,7 @@ def train(args) -> None:
     for split, probabilities in (("validation", best_validation), ("test", test_probabilities)):
         frame = frames[split]
         evaluate(
-            "dual_encoder", frame["label"].to_numpy(), probabilities.argmax(axis=1), split=split,
+            CHECKPOINT_ARCHITECTURE, frame["label"].to_numpy(), probabilities.argmax(axis=1), split=split,
             y_proba=probabilities, texts=frame["text"].tolist(),
             notes=f"Six-class cross-entropy, epoch {best_epoch} selected by validation macro-F1.",
             save=not args.no_save_results,
@@ -194,7 +201,7 @@ def main() -> None:
     parser.add_argument("--accumulation-steps", type=positive_int, default=8)
     parser.add_argument("--max-length", type=positive_int, default=128)
     parser.add_argument("--seed", type=int, default=SEED)
-    parser.add_argument("--output-dir", type=Path, default=MODELS_DIR / "dual_encoder")
+    parser.add_argument("--output-dir", type=Path, default=MODELS_DIR / "dual_encoder" / "single_head")
     parser.add_argument("--no-save-results", action="store_true", help="Print metrics without writing result files")
     train(parser.parse_args())
 

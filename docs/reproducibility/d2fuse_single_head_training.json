@@ -1,0 +1,52 @@
+{
+  "architecture": "d2fuse_single_head",
+  "labels": [
+    "sadness",
+    "joy",
+    "love",
+    "anger",
+    "fear",
+    "surprise"
+  ],
+  "max_length": 128,
+  "seed": 42,
+  "encoders": {
+    "roberta": "FacebookAI/roberta-base",
+    "deberta": "microsoft/deberta-v3-base"
+  },
+  "batch_size": 4,
+  "accumulation_steps": 8,
+  "best_epoch": 2,
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.627736083984375,
+      "validation_macro_f1": 0.8801816447415717,
+      "validation_accuracy": 0.904
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.1698749237060547,
+      "validation_macro_f1": 0.9099219658384469,
+      "validation_accuracy": 0.9355
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.10275511169433593,
+      "validation_macro_f1": 0.9019099247757398,
+      "validation_accuracy": 0.9305
+    }
+  ],
+  "encoder_revisions": {
+    "roberta": "e2da8e2f811d1448a5b465c236feacd80ffbac7b",
+    "deberta": "8ccc9b6f36199bec6961081d44eb72fb3f7353f3"
+  },
+  "device": "mps",
+  "dataset": {
+    "id": "dair-ai/emotion",
+    "configuration": "split",
+    "train": 16000,
+    "validation": 2000,
+    "test": 2000
+  }
+}

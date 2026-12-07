@@ -153,6 +153,7 @@ Test split (2,000 texts); hyper-parameters selected by validation macro-F1.
 | `bert_frozen` | BERT-base, frozen, pooled `[CLS]` | linear layer only, class weights | 0.483 | 0.418 |
 | `bert_frozen_mean` | BERT-base, frozen, mean of token vectors | linear layer only, class weights | 0.608 | 0.530 |
 | `bert_finetuned` | BERT-base, fine-tuned (lr = 5e-5) | `[CLS]` → pooler → linear, class weights | 0.930 | 0.896 |
+| `d2fuse_single_head` | RoBERTa + DeBERTa-v3 with layer fusion and gated aggregation | Single six-class head | 0.924 | 0.885 |
 
 Logistic regression is significantly better than Naive Bayes on the same features
 (McNemar p < 1e-19); counts vs. TF-IDF makes no significant difference in accuracy
@@ -244,6 +245,27 @@ they reproduce the annotation convention. The few-shot LLM passes 57 of 60 tests
   `results/predictions/<model>__<split>.csv`.
 * The training split is used for fitting, the validation split for model
   selection, and the test split only for the final evaluation.
+
+### Single-head D2Fuse
+
+D2Fuse combines contextual representations across layers within RoBERTa and DeBERTa-v3,
+then gates the aligned token representations from the two encoders. A single classification
+head takes the pooled representation and predicts one of the six emotions.
+
+```bash
+python -m pip install -r requirements-dual-encoder.txt
+python -m scripts.train_dual_encoder
+```
+
+This command saves the checkpoint to `models/dual_encoder/single_head/` and writes
+metrics and predictions under the `d2fuse_single_head` identifier. The
+[training record](docs/reproducibility/d2fuse_single_head_training.json) documents
+the three-epoch run with seed 42. The epoch 2 checkpoint achieved 90.99% validation
+macro-F1. On the complete 2,000-text test split, it achieved 88.52% macro-F1,
+92.40% accuracy, and 92.46% weighted F1. See the
+[test metrics](results/metrics/d2fuse_single_head__test.json) and
+[per-text predictions](results/predictions/d2fuse_single_head__test.csv).
+The archived `dual_encoder__*` results belong to the earlier checkpoint.
 
 ## References
 
