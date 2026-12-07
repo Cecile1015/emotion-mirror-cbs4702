@@ -41,12 +41,11 @@ emotion-mirror-cbs4702/
 │   └── bert/             fine-tuned BERT (weights on the Hugging Face Hub; model card and training info committed)
 ├── results/
 │   ├── app/              JSON files read by the web application (ledger, predictions, errors, behavioural tests)
-│   ├── figures/          figures used in the report and the web app
+│   ├── figures/          saved figures corresponding to the final report
 │   ├── llm/              evaluation subsets, selected prompts and the cache of every DeepSeek response
 │   ├── metrics/          one JSON file per model and split
 │   └── predictions/      one CSV file per model and split (used for error analysis)
-├── docs/                 AI-assistance log and screenshots
-└── report/               written report
+└── docs/                 documentation and reproducibility records
 ```
 
 ## Setup (macOS)
